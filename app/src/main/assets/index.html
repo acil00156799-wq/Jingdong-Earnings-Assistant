@@ -31,8 +31,8 @@ button{width:100%;border:0;border-radius:12px;padding:15px 12px;font-size:16px;f
 <ol class="steps">
 <li>确认已安装并登录京东官方 App。</li>
 <li>开启本助手的无障碍服务权限。</li>
-<li>点击“开始领取京豆”，助手会打开京东首页并开始识别。</li>
-<li>在京东 App 内手动进入“京豆”签到页面，并停留在该页面等待识别。</li>
+<li>点击“开始领取京豆”，助手会尝试打开京东“领京豆”页面并开始识别。</li>
+<li>如果没有自动进入签到页，再手动进入“京豆”签到页面并停留等待识别。</li>
 </ol>
 <div class="muted">自动跳转使用京东 App 内部页面协议，京东可能随版本调整该入口；若未能进入签到页，请按提示手动进入。安全限制：每次只尝试点击一个明确匹配的按钮，最多等待3分钟。出现“签到成功提示”表示页面反馈成功；这仍不等于余额已最终入账，请以京豆余额和明细为准。若20秒内没有成功提示，助手会明确显示“无法确认”，不会再次点击。</div>
 </section>
@@ -44,8 +44,8 @@ function startBeanClaim(){
  try{
   if(!window.AndroidBridge){setStatus('请安装 Android APK 后使用');return}
   if(!AndroidBridge.startOneClaimAttempt('京豆签到','default')){setStatus('请先开启本助手的无障碍权限');openAccessibility();return}
-  if(AndroidBridge.openJdApp())setStatus('识别已启动。请在京东 App 内手动进入京豆签到页面，助手会继续识别');
-  else setStatus('识别已启动，但未能打开京东 App；请先手动打开京东并进入京豆签到页面');
+  if(AndroidBridge.openJdBeanCenter())setStatus('已尝试打开京东领京豆页面，正在识别签到入口；若未进入签到页，请手动进入京豆签到页面');
+  else setStatus('未能打开京东领京豆入口；请手动打开京东并进入京豆签到页面');
  }catch(e){setStatus('启动失败，请检查京东 App 和无障碍权限')}
 }
 function stopClaim(){try{if(window.AndroidBridge)AndroidBridge.stopClaimAttempt();setStatus('已停止')}catch(e){setStatus('停止请求已发送')}}
