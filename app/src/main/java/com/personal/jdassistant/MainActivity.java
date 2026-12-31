@@ -31,6 +31,22 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public boolean openJdBeanCenter() {
+            // JD's app-level route to the "领京豆" center. This is a best-effort
+            // deep link; JD may change or remove internal routes at any time.
+            final String route = "openApp.jdMobile://virtual?params=%7B%22category%22%3A%22jump%22%2C%22modulename%22%3A%22JDReactCollectJDBeans%22%2C%22des%22%3A%22jdreactcommon%22%2C%22param%22%3A%7B%22page%22%3A%22collectJDBeansHomePage%22%7D%7D";
+            try {
+                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(route));
+                intent.setPackage(JD_PACKAGE);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(intent);
+                return true;
+            } catch (Exception e) {
+                return openJdApp();
+            }
+        }
+
+        @JavascriptInterface
         public boolean openJdUrl(String value) {
             try {
                 Uri uri = Uri.parse(value);
