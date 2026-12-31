@@ -21,7 +21,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -30,6 +30,10 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: Install Android SDK Build Tools
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "build-tools;35.0.0"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
       - name: Run automated unit tests
@@ -47,7 +51,50 @@ jobs:
           path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           retention-days: 30
-      - name: Upload APK
+      - name: Sign release APK with original publishing key (v1 + v2)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ]; then
+            echo "Required GitHub Actions secrets are missing: ANDROID_KEYSTORE_BASE64 and/or ANDROID_KEYSTORE_PASSWORD."
+            exit 1
+          fi
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          KEYSTORE="$RUNNER_TEMP/jd-assistant-release.p12"
+          UNSIGNED="app/build/outputs/apk/release/app-release-unsigned.apk"
+          ALIGNED="$RUNNER_TEMP/app-release-aligned.apk"
+          SIGNED="app/build/outputs/apk/release/Jingdong-Earnings-Assistant-v1.3-signed.apk"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          "$BUILD_TOOLS/zipalign" -f -v 4 "$UNSIGNED" "$ALIGNED"
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$KEYSTORE" \
+            --ks-type PKCS12 \
+            --ks-key-alias jd-assistant-release \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --key-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --out "$SIGNED" \
+            "$ALIGNED"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$SIGNED"
+          EXPECTED="FAA0456DEC7FCF4EF541CD8E1A42FE169F1B1E2A0D0ECC40D795284A2B1C4FA6"
+          ACTUAL="$("$BUILD_TOOLS/apksigner" verify --print-certs "$SIGNED" | awk -F': ' '/Signer #1 certificate SHA-256 digest/ {print toupper($2); exit}' | tr -d ':')"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "Signing certificate fingerprint mismatch; refusing to publish."
+            exit 1
+          fi
+          echo "Original signing certificate fingerprint verified."
+          rm -f "$KEYSTORE"
+      - name: Upload signed release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Jingdong-Earnings-Assistant-Release-Signed-v1.3
+          path: app/build/outputs/apk/release/Jingdong-Earnings-Assistant-v1.3-signed.apk
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: Jingdong-Earnings-Assistant-APK
